@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>肢體模仿犯 · 隨機圖卡機</title>
+  <style>
+    @import url("https://cdn.jsdelivr.net/npm/open-huninn-font@1.1.0/open-huninn.min.css");
+
+    :root {
+      --c10: #ffde59;
+      --c20: #5ce1e6;
+      --c30: #ff5050;
+      --font-main: "jf-openhuninn-2.0", "jf-openhuninn", "OpenHuninn", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #000;
+      color: #f8f7f2;
+      font-family: var(--font-main);
+      touch-action: pan-y;
+    }
+
+    .stage {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      perspective: 1400px;
+      user-select: none;
+    }
+    .stage.card-mode { background: #171717; }
+
+    .card-wrap {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(16px + env(safe-area-inset-top)) 16px calc(74px + env(safe-area-inset-bottom));
+    }
+    .card-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 14px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+      backface-visibility: hidden;
+    }
+
+    .standby-screen {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      cursor: pointer;
+    }
+    .standby-screen img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .big-q {
+      font-size: clamp(140px, 34vw, 420px);
+      font-weight: 900;
+      color: #fff;
+      line-height: 1;
+      transform-origin: center 65%;
+      animation: qWobble 2.6s ease-in-out infinite;
+      font-family: var(--font-main);
+    }
+    @keyframes qWobble {
+      0%, 100% { transform: rotate(-6deg) scale(1); }
+      50% { transform: rotate(6deg) scale(1.06); }
+    }
+
+    .anim-flip { animation: popFlip 0.5s cubic-bezier(0.22, 1.35, 0.36, 1) forwards; }
+    .anim-fade { animation: popFade 0.38s ease-out forwards; }
+    @keyframes popFlip {
+      0% { opacity: 0; transform: rotateY(85deg) scale(0.88); }
+      65% { opacity: 1; transform: rotateY(-8deg) scale(1.03); }
+      100% { opacity: 1; transform: rotateY(0deg) scale(1); }
+    }
+    @keyframes popFade {
+      0% { opacity: 0; transform: scale(0.92) rotate(-1.5deg); }
+      100% { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+
+    /* 分數貼紙：10黃 #ffde59 / 20藍 #5ce1e6 / 30紅 #ff5050 */
+    .score-sticker {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top));
+      left: calc(14px + env(safe-area-inset-left));
+      z-index: 20;
+      padding: 7px 18px;
+      border-radius: 999px;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      color: #111;
+      background: var(--c10);
+      border: 3px solid #111;
+      box-shadow: 4px 4px 0 #111;
+      transform: rotate(-3deg);
+      display: none;
+    }
+    .score-sticker.s10 { background: var(--c10); color: #111; }
+    .score-sticker.s20 { background: var(--c20); color: #111; }
+    .score-sticker.s30 { background: var(--c30); color: #fff; }
+
+    .menu-toggle {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top));
+      right: calc(14px + env(safe-area-inset-right));
+      z-index: 40;
+      padding: 9px 15px;
+      border-radius: 999px;
+      border: 2px solid #111;
+      background: #fff;
+      color: #111;
+      font-family: var(--font-main);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.4);
+    }
+
+    /* 小小的倒數秒數膠囊 */
+    .countdown-chip {
+      position: fixed;
+      right: calc(14px + env(safe-area-inset-right));
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      z-index: 28;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--c10);
+      background: rgba(18, 18, 18, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      display: none;
+      pointer-events: none;
+    }
+    .countdown-chip.urgent {
+      color: #fff;
+      background: var(--c30);
+      border-color: var(--c30);
+    }
+
+    .floating-nav {
+      position: fixed;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0.78;
+      max-width: calc(100vw - 24px);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .mini-btn {
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      background: rgba(18, 18, 18, 0.88);
+      color: #fff;
+      font-family: var(--font-main);
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mini-btn:active:not(:disabled) { background: var(--c10); color: #111; border-color: var(--c10); }
+    .mini-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .mini-progress {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(18, 18, 18, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .bottom-timer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: calc(7px + env(safe-area-inset-bottom));
+      background: rgba(255, 255, 255, 0.12);
+      z-index: 30;
+    }
+    .bottom-timer-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--c10);
+      transition: width 0.08s linear, background 0.15s ease;
+    }
+    .bottom-timer-fill.urgent { background: var(--c30); }
+
+    .stage.flash { animation: edgeFlash 0.25s ease 2; }
+    @keyframes edgeFlash {
+      0%, 100% { box-shadow: inset 0 0 0 0 transparent; }
+      50% { box-shadow: inset 0 0 0 14px var(--c30); }
+    }
+
+    /* 白色底黑字側邊選單 */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 50;
+      display: none;
+    }
+    .drawer-backdrop.open { display: block; }
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: -410px;
+      width: min(390px, 92vw);
+      height: 100dvh;
+      background: #ffffff;
+      color: #111111;
+      z-index: 60;
+      padding: calc(18px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));
+      overflow-y: auto;
+      border-left: 4px solid #111111;
+      transition: right 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-family: var(--font-main);
+    }
+    .drawer.open { right: 0; }
+    .drawer h2 { margin: 0; font-size: 21px; display: flex; align-items: center; justify-content: space-between; color: #111; }
+    .section-box {
+      background: #f5f5f5;
+      border: 2px solid #e0e0e0;
+      border-radius: 14px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .section-title { font-size: 13px; font-weight: 800; color: #111; letter-spacing: 0.04em; }
+    .pool-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 2px dashed #bdbdbd;
+      font-size: 14px;
+      color: #111;
+    }
+    .pool-actions { display: flex; gap: 6px; align-items: center; }
+    .tag {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 12px;
+      margin-right: 6px;
+      border: 1.5px solid #111;
+    }
+    .t10 { background: var(--c10); color: #111; }
+    .t20 { background: var(--c20); color: #111; }
+    .t30 { background: var(--c30); color: #fff; }
+    .d-btn {
+      border: 1.5px solid #111;
+      background: #fff;
+      color: #111;
+      font-family: var(--font-main);
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .d-btn:hover { background: #111; color: #fff; }
+    .d-btn.primary { background: var(--c10); color: #111; }
+    .d-btn.primary:hover { background: #f2cf3f; color: #111; }
+    .quota-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; color: #111; }
+    input[type="number"] {
+      width: 64px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1.5px solid #111;
+      background: #fff;
+      color: #111;
+      font-family: var(--font-main);
+      font-size: 15px;
+      text-align: center;
+      font-weight: 700;
+    }
+    select {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1.5px solid #111;
+      background: #fff;
+      color: #111;
+      font-family: var(--font-main);
+      font-size: 13px;
+    }
+    input[type="file"] { display: none; }
+    .queue-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+    .pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: #fff;
+      color: #222;
+      border: 1.5px solid #cfcfcf;
+    }
+    .pill.p10 { border-color: var(--c10); background: #fff9d6; }
+    .pill.p20 { border-color: var(--c20); background: #e6fbfc; }
+    .pill.p30 { border-color: var(--c30); background: #ffe8e8; }
+    .pill.done { opacity: 0.35; text-decoration: line-through; }
+    .pill.current { border-color: #111; box-shadow: 0 0 0 1px #111; font-weight: 800; }
+    label.check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #111; cursor: pointer; }
+    .db-status { font-size: 12px; color: #111; background: #e6fbfc; border: 1.5px solid var(--c20); padding: 6px 10px; border-radius: 8px; }
+    .hint { font-size: 12px; color: #444; line-height: 1.6; }
+  </style>
+</head>
+<body>
+
+  <main class="stage" id="stage">
+    <div class="standby-screen" id="standbyScreen"><div class="big-q">?</div></div>
+    <div class="card-wrap" id="cardWrap" style="display:none;"></div>
+  </main>
+
+  <div class="score-sticker" id="scoreSticker">10 分</div>
+  <button class="menu-toggle" id="menuToggle" type="button">☰ 設定</button>
+  <div class="countdown-chip" id="countdownChip">5.0s</div>
+
+  <div class="floating-nav">
+    <button class="mini-btn" id="prevBtn" type="button" disabled>← 上一張</button>
+    <span class="mini-progress" id="miniProgress">第 1 輪 · 0 / 10</span>
+    <button class="mini-btn" id="drawBtn" type="button">抽下一張</button>
+    <button class="mini-btn" id="standbyBtn" type="button">待機</button>
+  </div>
+
+  <div class="bottom-timer"><div class="bottom-timer-fill" id="timerFill"></div></div>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="drawer" aria-label="遊戲設定">
+    <h2><span>遊戲設定</span><button class="d-btn" id="closeDrawerBtn" type="button">✕ 關閉</button></h2>
+
+    <div class="section-box">
+      <div class="section-title">1. 本機永久圖庫（上傳一次自動存檔）</div>
+      <div class="db-status" id="dbStatus">正在讀取本機圖庫…</div>
+      <div class="pool-row" data-tier="10">
+        <div><span class="tag t10">10分</span><span id="count10">0 張</span></div>
+        <div class="pool-actions">
+          <button class="d-btn pick-tier" data-tier="10" type="button">新增</button>
+          <button class="d-btn clear-tier" data-tier="10" type="button">清空</button>
+        </div>
+        <input id="file10" type="file" accept="image/*" multiple data-tier="10" class="tier-input" />
+      </div>
+      <div class="pool-row" data-tier="20">
+        <div><span class="tag t20">20分</span><span id="count20">0 張</span></div>
+        <div class="pool-actions">
+          <button class="d-btn pick-tier" data-tier="20" type="button">新增</button>
+          <button class="d-btn clear-tier" data-tier="20" type="button">清空</button>
+        </div>
+        <input id="file20" type="file" accept="image/*" multiple data-tier="20" class="tier-input" />
+      </div>
+      <div class="pool-row" data-tier="30">
+        <div><span class="tag t30">30分</span><span id="count30">0 張</span></div>
+        <div class="pool-actions">
+          <button class="d-btn pick-tier" data-tier="30" type="button">新增</button>
+          <button class="d-btn clear-tier" data-tier="30" type="button">清空</button>
+        </div>
+        <input id="file30" type="file" accept="image/*" multiple data-tier="30" class="tier-input" />
+      </div>
+    </div>
+
+    <div class="section-box">
+      <div class="section-title">2. 每 10 張一循環配額（抽完自動無限續玩）</div>
+      <div class="quota-row"><span><span class="tag t10">10分</span>張數</span><input id="q10" type="number" min="0" max="50" value="4" /></div>
+      <div class="quota-row"><span><span class="tag t20">20分</span>張數</span><input id="q20" type="number" min="0" max="50" value="3" /></div>
+      <div class="quota-row"><span><span class="tag t30">30分</span>張數</span><input id="q30" type="number" min="0" max="50" value="3" /></div>
+      <label class="check"><input id="shuffleQuotaToggle" type="checkbox" checked /> 隨機排列順序</label>
+      <div class="queue-pills" id="queuePills"></div>
+      <button class="d-btn primary" id="rebuildQuotaBtn" type="button">重新洗牌並清空紀錄</button>
+    </div>
+
+    <div class="section-box">
+      <div class="section-title">3. 畫面與倒數音效</div>
+      <div class="quota-row">
+        <span>抽卡動畫</span>
+        <select id="animSelect"><option value="flip">翻牌彈出</option><option value="fade">輕快淡入</option></select>
+      </div>
+      <div class="quota-row"><span>停留秒數</span><input id="durationInput" type="number" min="1" max="60" value="5" /></div>
+      <label class="check"><input id="autoStandbyToggle" type="checkbox" checked /> 時間到自動回待機畫面</label>
+      <label class="check"><input id="soundToggle" type="checkbox" checked /> 倒數急促音效＋時間到提示音</label>
+      <div class="quota-row">
+        <span>自訂待機圖</span>
+        <button class="d-btn" id="pickStandbyBtn" type="button">換成我的圖</button>
+        <input id="standbyFileInput" type="file" accept="image/*" />
+      </div>
+      <button class="d-btn" id="resetStandbyBtn" type="button">還原預設黑底大問號</button>
+    </div>
+
+    <div class="hint">
+      觸控：點畫面抽卡｜往右滑看上一張｜往左滑回待機<br />
+      鍵盤：Space 抽卡｜← 上一張｜S 待機｜M 選單｜F 全螢幕
+    </div>
+  </aside>
+
+  <script>
+    const DB_NAME = "MimicCardGalleryDB";
+    const DB_VERSION = 1;
+    const STORE_CARDS = "cards";
+    const STORE_META = "meta";
+    let db = null;
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const idb = e.target.result;
+          if (!idb.objectStoreNames.contains(STORE_CARDS)) {
+            const store = idb.createObjectStore(STORE_CARDS, { keyPath: "id", autoIncrement: true });
+            store.createIndex("tier", "tier", { unique: false });
+          }
+          if (!idb.objectStoreNames.contains(STORE_META)) {
+            idb.createObjectStore(STORE_META, { keyPath: "key" });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function saveCardToDB(tier, file) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_CARDS, "readwrite");
+        tx.objectStore(STORE_CARDS).add({ tier, name: file.name, blob: file });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function loadAllCardsFromDB() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_CARDS, "readonly");
+        const req = tx.objectStore(STORE_CARDS).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function clearTierFromDB(tier) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_CARDS, "readwrite");
+        const store = tx.objectStore(STORE_CARDS);
+        const req = store.index("tier").getAllKeys(IDBKeyRange.only(tier));
+        req.onsuccess = () => (req.result || []).forEach((k) => store.delete(k));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function saveStandbyToDB(file) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_META, "readwrite");
+        tx.objectStore(STORE_META).put({ key: "standby", blob: file, name: file.name });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function loadStandbyFromDB() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_META, "readonly");
+        const req = tx.objectStore(STORE_META).get("standby");
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function deleteStandbyFromDB() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_META, "readwrite");
+        tx.objectStore(STORE_META).delete("standby");
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    const pools = {
+      10: { cards: [], deck: [], lastUrl: null },
+      20: { cards: [], deck: [], lastUrl: null },
+      30: { cards: [], deck: [], lastUrl: null }
+    };
+    let quotaQueue = [], currentIndex = 0, roundNumber = 1;
+    let history = [], historyCursor = -1, isStandby = true, customStandbyUrl = null;
+    let timerId = null, tickTimeoutId = null;
+    let durationSec = 5, remainingMs = 5000, isPaused = false, lastTick = 0, audioCtx = null;
+
+    const stage = document.getElementById("stage");
+    const standbyScreen = document.getElementById("standbyScreen");
+    const cardWrap = document.getElementById("cardWrap");
+    const scoreSticker = document.getElementById("scoreSticker");
+    const timerFill = document.getElementById("timerFill");
+    const countdownChip = document.getElementById("countdownChip");
+    const miniProgress = document.getElementById("miniProgress");
+    const prevBtn = document.getElementById("prevBtn");
+    const drawer = document.getElementById("drawer");
+    const drawerBackdrop = document.getElementById("drawerBackdrop");
+    const dbStatus = document.getElementById("dbStatus");
+    const q10 = document.getElementById("q10"), q20 = document.getElementById("q20"), q30 = document.getElementById("q30");
+    const durationInput = document.getElementById("durationInput");
+    const shuffleQuotaToggle = document.getElementById("shuffleQuotaToggle");
+    const autoStandbyToggle = document.getElementById("autoStandbyToggle");
+    const soundToggle = document.getElementById("soundToggle");
+    const animSelect = document.getElementById("animSelect");
+    const queuePills = document.getElementById("queuePills");
+
+    function ensureAudio() {
+      if (!soundToggle.checked) return null;
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playTickSound(progressRatio) {
+      try {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        // 越接近 0 秒音調越高（520Hz -> 980Hz）
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(520 + (1 - progressRatio) * 460, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.22, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      } catch (_) {}
+    }
+
+    function playTimeUpSound() {
+      try {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [784, 1046.5].forEach((freq, i) => {
+          const osc = ctx.createOscillator(), gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now + i * 0.14);
+          gain.gain.setValueAtTime(0.001, now + i * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.32, now + i * 0.14 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.28);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now + i * 0.14); osc.stop(now + i * 0.14 + 0.3);
+        });
+      } catch (_) {}
+    }
+
+    function scheduleUrgentTick() {
+      if (tickTimeoutId) { clearTimeout(tickTimeoutId); tickTimeoutId = null; }
+      if (!soundToggle.checked || isStandby || isPaused || remainingMs <= 0) return;
+
+      const totalMs = Math.max(1000, durationSec * 1000);
+      const ratio = Math.max(0, Math.min(1, remainingMs / totalMs)); // 1 -> 0
+      playTickSound(ratio);
+
+      // 滴答間隔越來越短：從 950ms 加速到 140ms
+      const nextDelay = Math.round(140 + Math.pow(ratio, 1.35) * 810);
+      tickTimeoutId = setTimeout(scheduleUrgentTick, nextDelay);
+    }
+
+    function stopTimer() {
+      if (timerId) { clearInterval(timerId); timerId = null; }
+      if (tickTimeoutId) { clearTimeout(tickTimeoutId); tickTimeoutId = null; }
+    }
+
+    function toggleDrawer(force) {
+      const open = typeof force === "boolean" ? force : !drawer.classList.contains("open");
+      drawer.classList.toggle("open", open);
+      drawerBackdrop.classList.toggle("open", open);
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function buildQuotaQueue(resetRound = false) {
+      const list = [
+        ...Array(Math.max(0, parseInt(q10.value || "0", 10))).fill(10),
+        ...Array(Math.max(0, parseInt(q20.value || "0", 10))).fill(20),
+        ...Array(Math.max(0, parseInt(q30.value || "0", 10))).fill(30)
+      ];
+      quotaQueue = shuffleQuotaToggle.checked ? shuffle(list) : list;
+      currentIndex = 0;
+      if (resetRound) roundNumber = 1;
+      renderQueue();
+      syncUI();
+    }
+
+    function renderQueue() {
+      queuePills.innerHTML = "";
+      quotaQueue.forEach((tier, idx) => {
+        const span = document.createElement("span");
+        span.className = `pill p${tier}` + (idx < currentIndex ? " done" : idx === currentIndex ? " current" : "");
+        span.textContent = `${idx + 1}.${tier}`;
+        queuePills.appendChild(span);
+      });
+    }
+
+    function updatePoolCounts() {
+      [10, 20, 30].forEach((t) => { document.getElementById(`count${t}`).textContent = `${pools[t].cards.length} 張`; });
+    }
+
+    function syncUI() {
+      miniProgress.textContent = `第 ${roundNumber} 輪 · ${Math.min(currentIndex, quotaQueue.length)} / ${quotaQueue.length}`;
+      prevBtn.disabled = history.length === 0 ? true : (isStandby ? false : historyCursor <= 0);
+    }
+
+    function pickFromPool(tier) {
+      const pool = pools[tier];
+      if (!pool.cards.length) return null;
+      if (pool.deck.length === 0) {
+        pool.deck = shuffle(pool.cards);
+        if (pool.cards.length > 1 && pool.deck[pool.deck.length - 1].url === pool.lastUrl) pool.deck.unshift(pool.deck.pop());
+      }
+      const picked = pool.deck.pop();
+      pool.lastUrl = picked.url;
+      return picked;
+    }
+
+    function renderTimer() {
+      const sec = Math.max(0, remainingMs / 1000);
+      const pct = Math.max(0, Math.min(100, (remainingMs / (durationSec * 1000)) * 100));
+      const urgent = remainingMs <= 1500 && remainingMs > 0;
+      timerFill.style.width = `${pct}%`;
+      timerFill.classList.toggle("urgent", urgent);
+      countdownChip.textContent = `${sec.toFixed(1)}s`;
+      countdownChip.classList.toggle("urgent", urgent);
+    }
+
+    function renderStandbyContent() {
+      standbyScreen.innerHTML = customStandbyUrl ? `<img src="${customStandbyUrl}" alt="待機畫面" />` : `<div class="big-q">?</div>`;
+    }
+
+    function showStandby() {
+      stopTimer(); isStandby = true; isPaused = false; timerFill.style.width = "0%";
+      countdownChip.style.display = "none";
+      stage.classList.remove("card-mode"); scoreSticker.style.display = "none";
+      cardWrap.style.display = "none"; standbyScreen.style.display = "flex";
+      renderStandbyContent(); syncUI();
+    }
+
+    function renderCard(item, animate = true) {
+      stopTimer(); isStandby = false; stage.classList.add("card-mode");
+      standbyScreen.style.display = "none"; cardWrap.style.display = "flex";
+      scoreSticker.textContent = `${item.tier} 分`; scoreSticker.className = `score-sticker s${item.tier}`;
+      scoreSticker.style.display = "block";
+      const animClass = animate ? (animSelect.value === "flip" ? "anim-flip" : "anim-fade") : "";
+      cardWrap.innerHTML = `<img class="${animClass}" src="${item.url}" alt="${item.name}" />`;
+      syncUI();
+    }
+
+    function runCountdown() {
+      if (timerId) { clearInterval(timerId); timerId = null; }
+      lastTick = performance.now();
+      timerId = setInterval(() => {
+        if (isPaused) return;
+        const now = performance.now(); remainingMs -= now - lastTick; lastTick = now;
+        if (remainingMs <= 0) {
+          remainingMs = 0; renderTimer(); stopTimer();
+          stage.classList.remove("flash"); void stage.offsetWidth; stage.classList.add("flash");
+          playTimeUpSound();
+          if (autoStandbyToggle.checked) showStandby();
+          return;
+        }
+        renderTimer();
+      }, 40);
+      scheduleUrgentTick();
+    }
+
+    function startTimer() {
+      durationSec = Math.max(1, parseInt(durationInput.value || "5", 10));
+      remainingMs = durationSec * 1000; isPaused = false;
+      countdownChip.style.display = "block";
+      renderTimer(); runCountdown();
+    }
+
+    function drawNext() {
+      if (!quotaQueue.length) { toggleDrawer(true); alert("請先設定配額張數。"); return; }
+
+      // 本輪抽完後，自動洗牌進入下一輪（無限循環）
+      if (currentIndex >= quotaQueue.length) {
+        roundNumber += 1;
+        buildQuotaQueue(false);
+      }
+
+      const tier = quotaQueue[currentIndex];
+      const card = pickFromPool(tier);
+      if (!card) { toggleDrawer(true); alert(`「${tier} 分」牌堆還沒放照片喔，請先匯入。`); return; }
+
+      currentIndex += 1;
+      renderQueue();
+      const record = { tier, name: card.name, url: card.url };
+      history.push(record);
+      historyCursor = history.length - 1;
+      renderCard(record, true);
+      startTimer();
+    }
+
+    function showPrev() {
+      if (!history.length) return;
+      if (isStandby) { historyCursor = history.length - 1; renderCard(history[historyCursor], false); return; }
+      if (historyCursor > 0) { historyCursor -= 1; renderCard(history[historyCursor], false); }
+    }
+
+    async function addFilesToTier(tier, fileList) {
+      const files = Array.from(fileList || []).filter((f) => (f.type && f.type.startsWith("image/")) || /\.(jpe?g|png|gif|webp|bmp|avif)$/i.test(f.name));
+      if (!files.length) return;
+      dbStatus.textContent = `正在儲存 ${files.length} 張到本機圖庫…`;
+      for (const file of files) {
+        try { if (db) await saveCardToDB(tier, file); } catch (_) {}
+        pools[tier].cards.push({ name: file.name, url: URL.createObjectURL(file) });
+      }
+      pools[tier].deck = shuffle(pools[tier].cards);
+      updatePoolCounts();
+      const total = pools[10].cards.length + pools[20].cards.length + pools[30].cards.length;
+      dbStatus.textContent = `已自動儲存於本機圖庫（共 ${total} 張）`;
+    }
+
+    async function initGallery() {
+      try {
+        db = await openDB();
+        const savedCards = await loadAllCardsFromDB();
+        savedCards.forEach((item) => { if (pools[item.tier]) pools[item.tier].cards.push({ name: item.name, url: URL.createObjectURL(item.blob) }); });
+        [10, 20, 30].forEach((t) => { pools[t].deck = shuffle(pools[t].cards); });
+        updatePoolCounts();
+        const savedStandby = await loadStandbyFromDB();
+        if (savedStandby?.blob) { customStandbyUrl = URL.createObjectURL(savedStandby.blob); renderStandbyContent(); }
+        dbStatus.textContent = savedCards.length ? `已載入 ${savedCards.length} 張圖卡（免重傳）` : "圖庫目前是空的，上傳後會自動保存";
+      } catch (_) {
+        dbStatus.textContent = "此瀏覽器模式不支援永久儲存（僅本次有效）";
+      }
+    }
+
+    let touchStartX = 0, touchStartY = 0;
+    stage.addEventListener("touchstart", (e) => {
+      const t = e.touches[0]; touchStartX = t.clientX; touchStartY = t.clientY;
+    }, { passive: true });
+    stage.addEventListener("touchend", (e) => {
+      const t = e.changedTouches[0];
+      const dx = t.clientX - touchStartX, dy = t.clientY - touchStartY;
+      if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        if (dx > 0) showPrev(); else showStandby();
+      }
+    }, { passive: true });
+
+    document.getElementById("menuToggle").addEventListener("click", () => toggleDrawer());
+    document.getElementById("closeDrawerBtn").addEventListener("click", () => toggleDrawer(false));
+    drawerBackdrop.addEventListener("click", () => toggleDrawer(false));
+
+    document.querySelectorAll(".pick-tier").forEach((btn) => btn.addEventListener("click", () => document.getElementById(`file${btn.dataset.tier}`).click()));
+    document.querySelectorAll(".clear-tier").forEach((btn) => btn.addEventListener("click", async () => {
+      const tier = Number(btn.dataset.tier);
+      if (!confirm(`確定要清空「${tier} 分」圖庫嗎？`)) return;
+      pools[tier].cards.forEach((c) => URL.revokeObjectURL(c.url));
+      pools[tier].cards = []; pools[tier].deck = []; pools[tier].lastUrl = null;
+      if (db) await clearTierFromDB(tier);
+      updatePoolCounts();
+    }));
+    document.querySelectorAll(".tier-input").forEach((input) => input.addEventListener("change", (e) => {
+      addFilesToTier(Number(e.target.dataset.tier), e.target.files); e.target.value = "";
+    }));
+
+    document.getElementById("pickStandbyBtn").addEventListener("click", () => document.getElementById("standbyFileInput").click());
+    document.getElementById("standbyFileInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0]; if (!file) return;
+      if (customStandbyUrl) URL.revokeObjectURL(customStandbyUrl);
+      customStandbyUrl = URL.createObjectURL(file);
+      if (db) await saveStandbyToDB(file);
+      if (isStandby) renderStandbyContent();
+      e.target.value = "";
+    });
+    document.getElementById("resetStandbyBtn").addEventListener("click", async () => {
+      if (customStandbyUrl) URL.revokeObjectURL(customStandbyUrl);
+      customStandbyUrl = null;
+      if (db) await deleteStandbyFromDB();
+      if (isStandby) renderStandbyContent();
+    });
+
+    [q10, q20, q30, shuffleQuotaToggle].forEach((el) => el.addEventListener("change", () => { buildQuotaQueue(true); history = []; historyCursor = -1; showStandby(); }));
+    standbyScreen.addEventListener("click", drawNext);
+    document.getElementById("drawBtn").addEventListener("click", drawNext);
+    prevBtn.addEventListener("click", showPrev);
+    document.getElementById("standbyBtn").addEventListener("click", () => (isStandby && history.length) ? (historyCursor = history.length - 1, renderCard(history[historyCursor], false)) : showStandby());
+    document.getElementById("rebuildQuotaBtn").addEventListener("click", () => { buildQuotaQueue(true); history = []; historyCursor = -1; showStandby(); toggleDrawer(false); });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.repeat || ["INPUT", "SELECT"].includes(document.activeElement?.tagName)) return;
+      if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); toggleDrawer(false); drawNext(); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); showPrev(); }
+      else if (e.key.toLowerCase() === "s") document.getElementById("standbyBtn").click();
+      else if (e.key.toLowerCase() === "m") toggleDrawer();
+      else if (e.key.toLowerCase() === "f") { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); }
+    });
+
+    buildQuotaQueue(true);
+    showStandby();
+    initGallery();
+  </script>
+</body>
+</html>
